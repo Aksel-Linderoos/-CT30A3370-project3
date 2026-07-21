@@ -1,0 +1,111 @@
+#include <stdio.h>
+#include <string.h>
+#include <stdlib.h>
+#include <unistd.h>
+#include <dirent.h>
+#include <sys/wait.h>
+
+void cd (char *dirName);
+char ** parseArguments(char *args);
+void runProgramFromPath (char** arguments, char **paths);
+char ** setPath(char **arguments, char **paths);
+
+int main (int argc, char * argv[]) {
+
+    char **paths = malloc(2 * sizeof(char*));
+    char *path = malloc(6);
+    strcpy(path, "/bin/");
+    paths[0] = path;
+    paths[1] = NULL;
+
+    while (1) {
+
+        char *userInput = NULL;
+        size_t size = 0;
+        char currentDirectory [1024];
+
+        strcpy(currentDirectory, getcwd(currentDirectory, sizeof(currentDirectory)));
+        printf("%s$ ", currentDirectory);
+        getline(&userInput, &size, stdin);
+        char ** arguments = parseArguments(userInput);
+
+        if (strcmp(arguments[0], "cd") == 0) {
+            cd(arguments[1]);
+        }
+        else if(strcmp(arguments[0], "path") == 0) {
+            paths = setPath(arguments, paths);
+        }
+        else if (strcmp(arguments[0], "exit") == 0) {
+            free(userInput);
+            exit(0);
+        }
+        else {
+            runProgramFromPath(arguments, paths);
+        }
+    }
+}
+
+void cd(char *args) {
+    if (chdir(args) == -1) {
+        perror("Error changing directory");
+    }
+}
+
+void runProgramFromPath (char** arguments, char **paths) {
+    pid_t pid = fork();
+    if (pid == 0) {
+        int i = 0;
+        char *path = paths[i];
+        while (path != NULL) {
+            strcat(path, arguments[0]);
+            if (access(path, X_OK) == 0) {
+                execv(path, arguments);
+            }
+            i ++ ;
+            path = paths[i];
+        }
+        
+        perror("Unable to find command");
+        exit(1);
+    }
+    else {
+        int status;
+        waitpid(pid, &status, 0);
+    }
+}
+
+
+char ** parseArguments(char *args) {
+    char **array = malloc(sizeof(char*));
+    int position = 0;
+    char *argument = strtok(args, " \n");
+    while (argument != NULL) {
+        array[position] = argument;
+        position ++;
+        char **temp = realloc(array, (position + 1) * sizeof(char*));
+        if (temp == NULL) {
+            perror("Realloc failed");
+            free(array);
+            return NULL;
+        }
+        array = temp;
+        argument = strtok(NULL, " \n");
+    }
+    array[position] = NULL;
+    return array;
+    
+}
+
+char ** setPath(char **arguments, char **paths) {
+    int i = 1;
+    while (arguments[i] != NULL) {
+        paths = realloc(paths, i * sizeof(char*) + 1);
+        char * newPath = malloc(64);
+        strcpy(newPath, arguments[i]);
+        strcat(newPath, "/");
+        paths[i - 1] = newPath;
+        i ++;
+    }
+    paths[i - 1] = NULL;
+    return paths;
+}
