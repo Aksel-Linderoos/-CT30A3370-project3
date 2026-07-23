@@ -18,6 +18,7 @@ void freePathsAndArguments (char ** array);
 int main (int argc, char * argv[]) {
     if (argc > 2) {
         write(STDERR_FILENO, ERROR_MESSAGE, strlen(ERROR_MESSAGE));
+        exit(1);
     }
 
 
@@ -27,6 +28,7 @@ int main (int argc, char * argv[]) {
     paths[0] = path;
     paths[1] = NULL;                           // paths array is NULL ending for ease of use at looping through
     char *fileName = NULL;
+    char *outputFileName = NULL;
     FILE * file = NULL;
     int nread = 0;
 
@@ -34,7 +36,7 @@ int main (int argc, char * argv[]) {
     if (argc > 1) {                            // Checking if wish is ran with more than one argument so that it is used in batch mode
         char *fileName = argv[1];
         if ((file = fopen(fileName, "r")) == NULL) {
-            perror("Failed to open input file");
+            write(STDERR_FILENO, ERROR_MESSAGE, strlen(ERROR_MESSAGE));
             exit(1);
         }
     }
@@ -53,9 +55,18 @@ int main (int argc, char * argv[]) {
 
         if (argc > 1) {     // If the program is in batch mode it takes input from the given file
             nread = getline(&input, &size, file);
+            if (nread == -1) {
+                free(input);
+                continue;
+            }
+        }
+
+        if (strcmp(input, "\n") == 0) {
+            free(input);
+            continue;
         }
         
-        
+
 
         pid_t pids[64] = {0};     // Array for storing all the parallel processes
         int numOfPids = 0;  // Storing the number of parallel processes
@@ -65,9 +76,9 @@ int main (int argc, char * argv[]) {
         while (cmdString != NULL) {
             if (strchr(cmdString, '>') != NULL) {  // Checking if user wants the output to be in stdout or in a file
                 strtok(cmdString, ">");
-                fileName = strtok(NULL, " \t\n");
+                char *outputFileName = strtok(NULL, " \t\n");
             }
-
+            
             char ** arguments = parseArguments(cmdString);  // Array for the arguments in a single command
 
             if (strcmp(arguments[0], "cd") == 0) {
@@ -83,9 +94,9 @@ int main (int argc, char * argv[]) {
                 exit(0);
             }
             else {
-                pid_t pid = runProgramFromPath(arguments, paths, fileName);
+                pid_t pid = runProgramFromPath(arguments, paths, outputFileName);
                 if (pid > 0) {
-                    pids[numOfPids];
+                    pids[numOfPids] = pid;
                     numOfPids ++;
                 }
             }
@@ -149,9 +160,7 @@ pid_t runProgramFromPath (char** arguments, char **paths, char * fileName) {
             i ++ ;
             path = paths[i];
         }
-        freePathsAndArguments(arguments);
-        freePathsAndArguments(paths);
-         write(STDERR_FILENO, ERROR_MESSAGE, strlen(ERROR_MESSAGE));
+        write(STDERR_FILENO, ERROR_MESSAGE, strlen(ERROR_MESSAGE));
         exit(1);
     }
     return pid;
@@ -161,7 +170,7 @@ pid_t runProgramFromPath (char** arguments, char **paths, char * fileName) {
 char ** parseArguments(char *args) {
     char **array = malloc(sizeof(char*));
     int i = 0;
-    char *argument = strtok(args, " \n");
+    char *argument = strtok(args, " \t\n");
     while (argument != NULL) {
         array[i] = strdup(argument);
         i ++;
@@ -181,7 +190,7 @@ char ** parseArguments(char *args) {
 
 // Function for setting the search path of the shell
 char ** setPath(char **arguments, char **paths) {
-    freePathsAndArguments(paths);
+    freePathsAndArguments(paths);   // Free old path before overriding to avoid getting lost
     paths = malloc(sizeof(char*));
     int i = 1;
     while (arguments[i] != NULL) {
