@@ -27,7 +27,6 @@ int main (int argc, char * argv[]) {
     strcpy(path, "/bin/");                     // At default the shell searches /bin for its programs
     paths[0] = path;
     paths[1] = NULL;                           // paths array is NULL ending for ease of use at looping through
-    char *fileName = NULL;
     char *outputFileName = NULL;
     FILE * file = NULL;
     int nread = 0;
@@ -76,7 +75,7 @@ int main (int argc, char * argv[]) {
         while (cmdString != NULL) {
             if (strchr(cmdString, '>') != NULL) {  // Checking if user wants the output to be in stdout or in a file
                 strtok(cmdString, ">");
-                char *outputFileName = strtok(NULL, " \t\n");
+                //char *outputFileName = strtok(NULL, " \t\n");
             }
             
             char ** arguments = parseArguments(cmdString);  // Array for the arguments in a single command
@@ -112,6 +111,7 @@ int main (int argc, char * argv[]) {
     }
     fclose(file);
     freePathsAndArguments(paths);
+    return 0;
 }
 
 
